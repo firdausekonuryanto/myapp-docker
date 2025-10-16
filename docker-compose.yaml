@@ -1,0 +1,74 @@
+version: "3.9"
+
+services:
+  # ------------------- MySQL -------------------
+  mysql:
+    image: mysql:8.0
+    container_name: mysql_container
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: myapp
+      MYSQL_USER: aka
+      MYSQL_PASSWORD: Aka123
+    ports:
+      - "3306:3306"
+    volumes:
+      - ./mysql/data:/var/lib/mysql
+      - ./mysql/my.cnf:/etc/mysql/conf.d/my.cnf
+    networks:
+      - app-network
+
+  # ------------------- Laravel -------------------
+  laravel:
+    build:
+      context: ./laravel
+      dockerfile: Dockerfile
+    container_name: laravel_php
+    volumes:
+      - ./laravel:/var/www/html
+    networks:
+      - app-network
+    depends_on:
+      - mysql
+
+  # ------------------- CodeIgniter -------------------
+  codeigniter:
+    build:
+      context: ./codeigniter
+      dockerfile: Dockerfile
+    container_name: codeigniter_php
+    volumes:
+      - ./codeigniter:/var/www/html
+    networks:
+      - app-network
+    depends_on:
+      - mysql
+
+  # ------------------- Nginx -------------------
+  nginx:
+    image: nginx:latest
+    container_name: nginx_container
+    restart: always
+    ports:
+      - "8000:80"   # Laravel → localhost:8000
+      - "8080:8080" # CodeIgniter → localhost:8080
+    volumes:
+      # Mount Laravel dan CodeIgniter ke path terpisah
+      - ./laravel:/var/www/laravel
+      - ./codeigniter:/var/www/codeigniter
+
+      # Mount konfigurasi nginx
+      - ./nginx/laravel.conf:/etc/nginx/conf.d/laravel.conf
+      - ./nginx/codeigniter.conf:/etc/nginx/conf.d/codeigniter.conf
+    command: /bin/bash -c "rm -f /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'"
+    depends_on:
+      - laravel
+      - codeigniter
+    networks:
+      - app-network
+
+
+networks:
+  app-network:
+    driver: bridge
